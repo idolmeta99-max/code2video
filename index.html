@@ -31,6 +31,12 @@
   #log.err{color:var(--err)} #log.ok{color:var(--ok)}
   progress{width:180px;height:10px}
   .scrub{flex:1;min-width:160px}
+  .filebtn span{display:inline-block;background:#1a2330;border:1px solid var(--line);border-radius:6px;padding:6px 10px;cursor:pointer;color:var(--tx)}
+  .filebtn span:hover{border-color:var(--ac)}
+  #bList{flex:1 1 100%;max-height:150px;overflow:auto;font:12px ui-monospace,monospace}
+  #bList div{display:flex;gap:8px;padding:3px 6px;border-bottom:1px solid var(--line)}
+  #bList .st{width:90px;flex:none} #bList .ok{color:var(--ok)} #bList .err{color:var(--err)} #bList .run{color:var(--ac)}
+  #bList .ttl{color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -92,6 +98,14 @@
         <button id="mCsv">⬇ CSV batch (<span id="mN">0</span>)</button>
         <button id="mClear">Kosongkan batch</button>
       </div>
+      <div class="bar batch">
+        <b style="color:var(--ac)">Batch</b>
+        <label class="filebtn"><input id="bFiles" type="file" multiple accept=".txt,.js,.zip" hidden><span>📂 Tambah .txt / .zip</span></label>
+        <button id="bRun" class="primary">▶ Render semua</button>
+        <button id="bClear">Kosongkan antrean</button>
+        <label><input id="bFolder" type="checkbox" checked> Simpan ke folder (Chrome/Edge)</label>
+        <div id="bList"></div>
+      </div>
       <div id="log">Siap.</div>
     </div>
   </section>
@@ -104,6 +118,7 @@ import * as MP4 from './lib/mp4-muxer.mjs';
 import * as WEBM from './lib/webm-muxer.mjs';
 import { PRESETS, META } from './presets.js';
 import { embedMp4Metadata, buildXMP } from './lib/mp4meta.js';
+import { unzipSync, strFromU8 } from './lib/fflate.js';
 
 const $ = id => document.getElementById(id);
 const log = (m, cls = '') => { $('log').textContent = m; $('log').className = cls; };
@@ -155,17 +170,28 @@ function toCsv(rows) {
 }
 function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
   a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
-function recordMeta(filename, fmt) {
+let outDir = null;           // folder tujuan batch (File System Access API)
+let batchRun = null;         // baris metadata untuk batch yang sedang berjalan
+async function writeTo(dir, name, blob) {
+  const fh = await dir.getFileHandle(name, { create: true });
+  const w = await fh.createWritable(); await w.write(blob); await w.close();
+}
+async function saveFile(blob, name) { if (outDir) await writeTo(outDir, name, blob); else download(blob, name); }
+async function recordMeta(filename, fmt) {
   const m = { filename, ...buildMeta(fmt) };
   batch = batch.filter(r => r.filename !== filename); batch.push(m); saveBatch();
-  download(new Blob([toCsv([m])], { type: 'text/csv' }), filename.replace(/\.[^.]+$/, '') + '_metadata.csv');
+  if (batchRun) { batchRun.push(m); return; }        // mode batch: 1 CSV di akhir
+  await saveFile(new Blob([toCsv([m])], { type: 'text/csv' }), filename.replace(/\.[^.]+$/, '') + '_metadata.csv');
 }
 $('mCsv').onclick = () => { if (!batch.length) { log('Batch masih kosong.', 'err'); return; }
   download(new Blob([toCsv(batch)], { type: 'text/csv' }), `adobe_stock_batch_${batch.length}.csv`); };
 $('mClear').onclick = () => { batch = []; saveBatch(); log('Batch dikosongkan.'); };
+let usedNames = null;
 function outName(ext) { const s = settings();
   const slug = ($('mTitle').value || $('preset').value || 'render').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40);
-  return `${slug}_${s.w}x${s.h}_${s.fps}fps_s${s.params.seed}.${ext}`; }
+  let base = `${slug}_${s.w}x${s.h}_${s.fps}fps_s${s.params.seed}`;
+  if (usedNames) { let n = base, k = 2; while (usedNames.has(n)) n = `${base}_${k++}`; usedNames.add(n); base = n; }
+  return `${base}.${ext}`; }
 loadMeta(); saveBatch();
 function localStorageGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
 function localStorageSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
@@ -188,7 +214,21 @@ const settings = () => {
     params: { seed: +$('seed').value, color: $('color').value, accent: $('accent').value } };
 };
 
+// Baca metadata dari komentar di atas kode: // Judul : ... / // Kategori: ... / // Keyword : ...
+function metaFromCode(code) {
+  const get = re => { const m = code.match(re); return m ? m[1].trim() : null; };
+  const title = get(/^\s*\/\/\s*(?:Judul|Title)\s*:\s*(.+)$/mi);
+  const cat = get(/^\s*\/\/\s*(?:Kategori|Category)\s*:\s*(\d+)/mi);
+  const kw = get(/^\s*\/\/\s*(?:Keyword|Keywords)\s*:\s*(.+)$/mi);
+  if (title) $('mTitle').value = title;
+  if (kw) $('mKw').value = kw;
+  if (cat) $('mCat').value = cat;
+  if (title || kw || cat) countKw();
+  return !!(title || kw || cat);
+}
+
 async function build() {
+  metaFromCode($('code').value);
   const s = settings();
   W = s.w; H = s.h;
   localStorageSet('c2v_code', $('code').value);
@@ -230,6 +270,7 @@ function loop() {
 }
 
 $('run').onclick = build;
+$('code').addEventListener('paste', () => setTimeout(() => metaFromCode($('code').value), 0));
 $('code').addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); build(); }
   if (e.key === 'Tab') { e.preventDefault(); const el = e.target, p = el.selectionStart;
@@ -282,12 +323,12 @@ async function exportPNG(dir, N) {
   }
   if (cancelFlag) { log('Dibatalkan.', 'err'); return; }
   const mov = outName('mov'), m = buildMeta('png');
-  recordMeta(mov, 'png');
+  await recordMeta(mov, 'png');
   const fps = settings().fps, digits = Math.max(5, String(N).length);
   const xmpName = mov.replace(/\.mov$/, '.xmp');
-  download(new Blob([buildXMP({ title: m.title, description: m.title, keywords: m.keywords })], { type: 'application/rdf+xml' }), xmpName);
+  await writeTo(dir, xmpName, new Blob([buildXMP({ title: m.title, description: m.title, keywords: m.keywords })], { type: 'application/rdf+xml' }));
   const cmd = `ffmpeg -framerate ${fps} -i frame_%0${digits}d.png -c:v prores_ks -profile:v 4444 -pix_fmt yuva444p10le -alpha_bits 16 -vendor apl0 -metadata title="${m.title.replace(/"/g, "'")}" -metadata comment="${m.keywords.join(', ')}" ${mov}\nexiftool -overwrite_original -tagsfromfile ${xmpName} -xmp:all ${mov}\n`;
-  download(new Blob([cmd], { type: 'text/plain' }), mov.replace(/\.mov$/, '_buat_mov.txt'));
+  await writeTo(dir, mov.replace(/\.mov$/, '_buat_mov.txt'), new Blob([cmd], { type: 'text/plain' }));
 }
 
 async function exportVideo(fmt, N, s) {
@@ -342,9 +383,87 @@ async function exportVideo(fmt, N, s) {
     data = embedMp4Metadata(data, { title: m.title, description: m.title, keywords: m.keywords });
   }
   const blob = new Blob([data], { type: fmt === 'mp4' ? 'video/mp4' : 'video/webm' });
-  download(blob, name);
-  recordMeta(name, fmt);
+  await saveFile(blob, name);
+  await recordMeta(name, fmt);
 }
+
+// ---------- Batch: banyak .txt / .zip ----------
+let queue = [];
+const esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+function drawQueue() {
+  $('bList').innerHTML = queue.map((q, i) => `<div><span class="st ${q.cls || ''}">${q.status}</span>` +
+    `<span>${i + 1}. ${esc(q.name)}</span><span class="ttl">${esc(q.title || '')}</span></div>`).join('') ||
+    '<div style="color:var(--mut)">Antrean kosong. Tambahkan file .txt (boleh banyak) atau satu/lebih .zip berisi .txt.</div>';
+}
+function peekTitle(code) { const m = code.match(/^\s*\/\/\s*(?:Judul|Title)\s*:\s*(.+)$/mi); return m ? m[1].trim() : ''; }
+$('bFiles').onchange = async e => {
+  for (const f of e.target.files) {
+    if (/\.zip$/i.test(f.name)) {
+      const files = unzipSync(new Uint8Array(await f.arrayBuffer()));
+      Object.keys(files).filter(n => /\.(txt|js)$/i.test(n) && !/(^|\/)(__MACOSX|\.)/.test(n)).sort()
+        .forEach(n => { const code = strFromU8(files[n]); queue.push({ name: n.split('/').pop(), code, status: 'menunggu', title: peekTitle(code) }); });
+    } else {
+      const code = await f.text(); queue.push({ name: f.name, code, status: 'menunggu', title: peekTitle(code) });
+    }
+  }
+  e.target.value = ''; drawQueue();
+  log(`${queue.length} file di antrean.`, 'ok');
+};
+$('bClear').onclick = () => { if (exporting) return; queue = []; drawQueue(); };
+
+async function runBatch() {
+  const todo = queue.filter(q => q.status !== 'selesai');
+  if (!todo.length) { log('Antrean kosong atau sudah selesai semua.', 'err'); return; }
+  const fmt = $('fmt').value;
+  if ((fmt === 'png' || $('bFolder').checked) && !window.showDirectoryPicker) {
+    if (fmt === 'png') { log('PNG sequence butuh Chrome/Edge desktop.', 'err'); return; }
+    $('bFolder').checked = false;
+  }
+  outDir = null;
+  if (fmt === 'png' || $('bFolder').checked) {
+    try { outDir = await showDirectoryPicker({ mode: 'readwrite' }); } catch { return; }
+  }
+  batchRun = []; usedNames = new Set(); cancelFlag = false;
+  $('bRun').disabled = $('export').disabled = true; $('cancel').disabled = false;
+  const started = performance.now();
+  let done = 0, failed = 0;
+  for (const q of todo) {
+    if (cancelFlag) break;
+    q.status = 'render…'; q.cls = 'run'; drawQueue();
+    // kosongkan metadata panel supaya tidak terbawa dari file sebelumnya
+    $('mTitle').value = ''; $('mKw').value = ''; $('mCat').value = 8;
+    $('code').value = q.code;
+    await build();
+    if (!renderFn) { q.status = 'error'; q.cls = 'err'; q.title = $('log').textContent; failed++; drawQueue(); continue; }
+    if (!$('mTitle').value) $('mTitle').value = q.name.replace(/\.[^.]+$/, '').replace(/^\d+\s*/, '').replace(/[_-]+/g, ' ');
+    q.title = $('mTitle').value;
+    exporting = true;
+    try {
+      const s = settings(), N = Math.round(s.fps * s.dur);
+      if (fmt === 'png') {
+        const sub = await outDir.getDirectoryHandle(outName('frames').replace(/\.frames$/, ''), { create: true });
+        usedNames.delete([...usedNames].pop());       // nama folder = nama .mov, jangan dihitung dobel
+        await exportPNG(sub, N);
+      } else await exportVideo(fmt, N, s);
+      if (cancelFlag) { q.status = 'dibatalkan'; q.cls = 'err'; }
+      else { q.status = 'selesai'; q.cls = 'ok'; done++; }
+    } catch (e) { q.status = 'error'; q.cls = 'err'; q.title = e.message; failed++; }
+    renderer.setClearColor(0x000000, 0);
+    exporting = false; drawQueue();
+  }
+  if (batchRun.length) {
+    const d = new Date(), stamp = d.toISOString().slice(0, 16).replace(/[-:T]/g, '');
+    const csvName = `adobe_stock_batch_${stamp}_${batchRun.length}.csv`;
+    await saveFile(new Blob([toCsv(batchRun)], { type: 'text/csv' }), csvName);
+  }
+  const csvN = batchRun.length;
+  batchRun = null; usedNames = null; outDir = null;
+  $('bRun').disabled = $('export').disabled = false; $('cancel').disabled = true; $('prog').value = 0;
+  log(`Batch selesai: ${done} berhasil, ${failed} gagal, CSV berisi ${csvN} video. ` +
+    `Waktu ${((performance.now() - started) / 60000).toFixed(1)} menit.`, failed ? 'err' : 'ok');
+}
+$('bRun').onclick = runBatch;
+drawQueue();
 
 window.__c2v = { build, exportVideo: (fmt) => exportVideo(fmt, Math.round(settings().fps * settings().dur), settings()) };
 await build();
