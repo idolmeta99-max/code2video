@@ -5,111 +5,219 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Code2Video - Render Three.js ke Video Stok</title>
 <script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-  :root{--bg:#0b0f14;--panel:#121821;--line:#223040;--tx:#d7e3ef;--mut:#7d8fa3;--ac:#00c8ff;--ok:#3ddc84;--err:#ff6b6b}
+  :root{--bg:#0b0d10;--bg2:#0d1014;--bg3:#0f1216;--field:#12161b;--chip:#1a2028;--line:#1c2128;--line2:#262c35;
+    --tx:#e6e9ee;--tx2:#c8d0da;--mut:#9aa4b1;--mut2:#7b8594;--ac:#22d3ee;--acbg:#0f2a33;--acink:#06232b;--ok:#4ade80;--err:#f87171;--warm:#ff8a3d}
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.4 system-ui,sans-serif;height:100vh;display:grid;grid-template-rows:48px 1fr}
-  header{display:flex;align-items:center;gap:12px;padding:0 16px;border-bottom:1px solid var(--line);background:var(--panel)}
-  header b{color:var(--ac)} header span{color:var(--mut);font-size:12px}
-  main{display:grid;grid-template-columns:minmax(380px,44%) 1fr;min-height:0}
-  #left{display:grid;grid-template-rows:auto 1fr auto;border-right:1px solid var(--line);min-height:0}
-  #code{width:100%;height:100%;resize:none;border:0;outline:0;padding:12px 14px;background:#0d131b;color:#cfe3f5;font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;tab-size:2;white-space:pre}
-  .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
-  .bar.bottom{border-top:1px solid var(--line);border-bottom:0}
-  button,select,input{background:#1a2330;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font:inherit}
-  button{cursor:pointer} button:hover{border-color:var(--ac)}
-  button.primary{background:var(--ac);color:#001018;border-color:var(--ac);font-weight:600}
-  button:disabled{opacity:.5;cursor:default}
-  input[type=number]{width:80px} input[type=color]{padding:0;width:34px;height:30px}
-  label{display:flex;gap:6px;align-items:center;color:var(--mut);font-size:12px}
-  #right{display:grid;grid-template-rows:1fr auto;min-height:0}
-  #stage{position:relative;display:flex;align-items:center;justify-content:center;min-height:0;overflow:hidden;
-    background:repeating-conic-gradient(#1a212b 0 25%,#141a22 0 50%) 0 0/24px 24px}
-  #stage.dark{background:#0a0e14}
-  #stage canvas{max-width:96%;max-height:96%;width:auto!important;height:auto!important;box-shadow:0 0 0 1px var(--line)}
-  #log{padding:8px 12px;font:12px ui-monospace,monospace;color:var(--mut);background:var(--panel);border-top:1px solid var(--line);min-height:34px;white-space:pre-wrap}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--tx);font:13px/1.45 Inter,system-ui,sans-serif;display:flex;flex-direction:column;min-height:100vh}
+  button,select,input,textarea{font:inherit;color:var(--tx)}
+  button{cursor:pointer}
+  button:disabled{opacity:.45;cursor:default}
+  .mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+  .btn{height:36px;padding:0 14px;border-radius:8px;border:1px solid var(--line2);background:#151a20;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+  .btn:hover:not(:disabled){border-color:#3a4350}
+  .btn.sm{height:30px;padding:0 10px;font-size:12px;border-radius:7px}
+  .btn.primary{background:var(--ac);border-color:var(--ac);color:var(--acink);font-weight:700}
+  .btn.primary:hover:not(:disabled){filter:brightness(1.08)}
+  .btn.light{background:var(--tx);border-color:var(--tx);color:var(--bg);font-weight:700}
+  .field{height:34px;border-radius:7px;border:1px solid var(--line2);background:var(--field);padding:0 9px;width:100%}
+  .field:focus,textarea:focus{outline:2px solid var(--ac);outline-offset:-1px}
+  .lbl{display:flex;flex-direction:column;gap:5px;color:var(--mut2);font-size:11px}
+  .sect{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
+  .cap{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--mut2)}
+  .row{display:flex;align-items:center;gap:8px}
+  .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+
+  header{min-height:56px;display:flex;align-items:center;gap:14px;padding:8px 20px;border-bottom:1px solid var(--line);background:var(--bg3);flex-wrap:wrap}
+  .logo{width:28px;height:28px;border-radius:7px;background:var(--ac);display:flex;align-items:center;justify-content:center}
+  .pill{padding:3px 9px;border-radius:999px;background:#12261c;color:var(--ok);font-size:11px;font-weight:600}
+  .pill.err{background:#2a1416;color:var(--err)} .pill.run{background:var(--acbg);color:var(--ac)}
+
+  .work{flex:1;display:flex;flex-wrap:wrap}
+  #left{flex:1 1 380px;max-width:480px;min-width:0;display:flex;flex-direction:column;border-right:1px solid var(--line);background:var(--bg2)}
+  .ed{flex:1;display:flex;min-height:420px;position:relative;overflow:hidden}
+  #gutter{padding:14px 8px 14px 10px;color:#3a424d;text-align:right;user-select:none;white-space:pre;font:12px/21px 'JetBrains Mono',monospace;overflow:hidden;min-width:42px}
+  #code{flex:1;resize:none;border:0;outline:0;padding:14px 14px 14px 6px;background:transparent;color:var(--tx2);font:12px/21px 'JetBrains Mono',ui-monospace,monospace;tab-size:2;white-space:pre;overflow:auto}
+  .edfoot{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--line);color:var(--mut2);font-size:12px}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}
+
+  #center{flex:999 1 520px;min-width:0;display:flex;flex-direction:column}
+  #stage{flex:1;min-height:440px;display:flex;align-items:center;justify-content:center;padding:28px;position:relative;overflow:hidden;
+    background-color:var(--bg3);background-image:linear-gradient(45deg,#141920 25%,transparent 25%,transparent 75%,#141920 75%),linear-gradient(45deg,#141920 25%,transparent 25%,transparent 75%,#141920 75%);
+    background-size:20px 20px;background-position:0 0,10px 10px}
+  #stage.dark{background:#0a0c0f}
+  #stage canvas{max-width:100%;max-height:calc(100vh - 220px);width:auto!important;height:auto!important;border-radius:10px;border:1px solid var(--line2)}
+  #alphaTag{position:absolute;top:16px;left:16px;padding:3px 9px;border-radius:6px;background:rgba(11,13,16,.8);color:var(--mut);font-size:11px}
+  .transport{display:flex;align-items:center;gap:14px;padding:12px 20px;border-top:1px solid var(--line);background:var(--bg2);flex-wrap:wrap}
+  #play{width:36px;height:36px;border-radius:50%;border:0;background:var(--tx);color:var(--bg);display:flex;align-items:center;justify-content:center;padding:0}
+  #scrub{flex:1;min-width:180px;accent-color:var(--ac);height:6px}
+
+  #right{flex:1 1 320px;max-width:370px;min-width:0;border-left:1px solid var(--line);background:var(--bg2);overflow:auto}
+  .seg{height:52px;border-radius:8px;border:1px solid var(--line2);background:var(--field);color:var(--mut);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+  .seg b{color:inherit;font-size:13px} .seg span{font-size:11px}
+  .seg.on{border-color:var(--ac);background:var(--acbg);color:var(--tx)}
+  .swatch{display:flex;align-items:center;gap:8px;color:var(--mut)}
+  .swatch input{width:26px;height:26px;padding:0;border:1px solid var(--line2);border-radius:6px;background:none;cursor:pointer}
+  .fmt{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;border:1px solid var(--line2);background:var(--field);cursor:pointer}
+  .fmt.on{border-color:var(--ac);background:var(--acbg)}
+  .fmt small{display:block;color:var(--mut2);font-size:12px}
+  .fmt input{accent-color:var(--ac)}
+  textarea.field{height:auto;padding:8px 9px;resize:vertical;line-height:1.45}
+  #mKw{font:12px/1.5 'JetBrains Mono',monospace}
+  .chk{display:flex;align-items:center;gap:7px;color:var(--mut);font-size:12px}
+  .chk input{accent-color:var(--ac)}
+  #bList{display:flex;flex-direction:column;max-height:260px;overflow:auto}
+  #bList .it{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}
+  #bList .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #bList .ttl{display:block;color:var(--mut2);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #bList .st{font-size:11px;color:var(--mut2);flex:none}
+  #bList .ok .dot{background:var(--ok)} #bList .ok .st{color:var(--ok)}
+  #bList .err .dot{background:var(--err)} #bList .err .st{color:var(--err)}
+  #bList .run .dot{background:var(--ac)} #bList .run .st{color:var(--ac)}
+  #bList .wait .dot{background:#3a424d}
+  #bList .empty{color:var(--mut2);font-size:12px;padding:6px 0}
+
+  footer{min-height:34px;display:flex;align-items:center;gap:12px;padding:6px 20px;border-top:1px solid var(--line);background:var(--bg3);color:var(--mut2);font-size:12px;flex-wrap:wrap}
+  #log{flex:1;min-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #log.err{color:var(--err)} #log.ok{color:var(--ok)}
-  progress{width:180px;height:10px}
-  .scrub{flex:1;min-width:160px}
-  .filebtn span{display:inline-block;background:#1a2330;border:1px solid var(--line);border-radius:6px;padding:6px 10px;cursor:pointer;color:var(--tx)}
-  .filebtn span:hover{border-color:var(--ac)}
-  #bList{flex:1 1 100%;max-height:150px;overflow:auto;font:12px ui-monospace,monospace}
-  #bList div{display:flex;gap:8px;padding:3px 6px;border-bottom:1px solid var(--line)}
-  #bList .st{width:90px;flex:none} #bList .ok{color:var(--ok)} #bList .err{color:var(--err)} #bList .run{color:var(--ac)}
-  #bList .ttl{color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #prog{width:220px;height:4px;-webkit-appearance:none;appearance:none;border:0;border-radius:2px;background:var(--line);overflow:hidden}
+  #prog::-webkit-progress-bar{background:var(--line)} #prog::-webkit-progress-value{background:var(--ac)} #prog::-moz-progress-bar{background:var(--ac)}
+  .hide{display:none!important}
+  @media (min-width:1100px){
+    body{height:100vh;overflow:hidden}
+    .work{flex-wrap:nowrap;min-height:0;overflow:hidden}
+    #left,#center,#right{min-height:0}
+    .ed{min-height:0}
+    #stage{min-height:0}
+    #stage canvas{max-height:100%}
+  }
 </style>
 </head>
 <body>
-<header><b>Code2Video</b><span>Three.js → MP4 / WebM alpha / PNG sequence, langsung di browser (Chrome / Edge)</span></header>
-<main>
+<header>
+  <div class="row" style="gap:10px">
+    <div class="logo"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#06232b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg></div>
+    <span style="font-weight:700;font-size:15px;letter-spacing:-.01em">Code2Video</span>
+  </div>
+  <span style="color:#3a424d">/</span>
+  <span id="hdrName" style="color:var(--mut)">-</span>
+  <span id="hdrPill" class="pill">● Siap</span>
+  <div style="flex:1"></div>
+  <span id="hdrSpec" style="color:var(--mut2);font-size:12px"></span>
+  <button id="cancel" class="btn" disabled>Batal</button>
+  <button id="export" class="btn primary">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+    Render video
+  </button>
+</header>
+
+<div class="work">
   <section id="left">
-    <div class="bar">
-      <label>Contoh
-        <select id="preset"></select></label>
-      <button id="run" class="primary">▶ Jalankan (Ctrl+Enter)</button>
+    <div class="row" style="padding:10px 12px;border-bottom:1px solid var(--line)">
+      <span style="font-weight:600">Kode</span>
+      <div style="flex:1"></div>
+      <label class="row" style="color:var(--mut2)">Preset <select id="preset" class="field" style="width:auto;max-width:210px"></select></label>
     </div>
-    <textarea id="code" spellcheck="false"></textarea>
-    <div class="bar bottom" style="color:var(--mut);font-size:12px">
-      Kode Anda menerima <code>THREE, renderer, scene, camera, W, H, params</code> dan harus <code>return (t) =&gt; {...}</code> dengan t = 0..1 sepanjang video.
+    <div class="ed">
+      <div id="gutter" aria-hidden="true">1</div>
+      <textarea id="code" spellcheck="false" aria-label="Kode Three.js"></textarea>
     </div>
-  </section>
-  <section id="right">
-    <div id="stage"></div>
-    <div>
-      <div class="bar">
-        <label>Resolusi
-          <select id="res">
-            <option value="3840x2160">4K 16:9 (3840×2160)</option>
-            <option value="1920x1080" selected>Full HD 16:9 (1920×1080)</option>
-            <option value="2160x3840">4K 9:16 (2160×3840)</option>
-            <option value="1080x1920">HD 9:16 (1080×1920)</option>
-            <option value="2160x2160">4K 1:1 (2160×2160)</option>
-          </select></label>
-        <label>FPS <select id="fps"><option>24</option><option>25</option><option selected>30</option><option>50</option><option>60</option></select></label>
-        <label>Durasi (dtk) <input id="dur" type="number" value="10" min="1" max="120" step="0.5"></label>
-        <label>Seed <input id="seed" type="number" value="1"></label>
-        <label>Warna <input id="color" type="color" value="#00dcff"></label>
-        <label>Aksen <input id="accent" type="color" value="#ff8a3d"></label>
-      </div>
-      <div class="bar">
-        <button id="play">⏸ Pause</button>
-        <input id="scrub" class="scrub" type="range" min="0" max="1000" value="0">
-        <label><input id="darkbg" type="checkbox"> Latar gelap (preview)</label>
-      </div>
-      <div class="bar">
-        <label>Format
-          <select id="fmt">
-            <option value="mp4">MP4 H.264 (tanpa alpha, latar warna)</option>
-            <option value="webm">WebM VP9 + alpha</option>
-            <option value="png">PNG sequence + alpha (ke folder)</option>
-          </select></label>
-        <label>Latar MP4 <input id="bg" type="color" value="#000000"></label>
-        <label>Bitrate (Mbps) <input id="mbps" type="number" value="40" min="5" max="200"></label>
-        <button id="export" class="primary">⬇ Render Video</button>
-        <button id="cancel" disabled>Batal</button>
-        <progress id="prog" max="1" value="0"></progress>
-      </div>
-      <div class="bar meta">
-        <label style="flex:1 1 100%">Judul <input id="mTitle" style="flex:1" maxlength="200"></label>
-        <label style="flex:1 1 100%;align-items:flex-start">Keyword <textarea id="mKw" rows="2" style="flex:1;background:#1a2330;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:6px;font:12px ui-monospace,monospace"></textarea></label>
-        <label>Kategori <select id="mCat"></select></label>
-        <span id="mCount" style="font-size:12px;color:var(--mut)"></span>
-        <label><input id="mAuto" type="checkbox" checked> Tag teknis otomatis (4K, loop, alpha…)</label>
-        <button id="mCsv">⬇ CSV batch (<span id="mN">0</span>)</button>
-        <button id="mClear">Kosongkan batch</button>
-      </div>
-      <div class="bar batch">
-        <b style="color:var(--ac)">Batch</b>
-        <label class="filebtn"><input id="bFiles" type="file" multiple accept=".txt,.js,.zip" hidden><span>📂 Tambah .txt / .zip</span></label>
-        <button id="bRun" class="primary">▶ Render semua</button>
-        <button id="bClear">Kosongkan antrean</button>
-        <label><input id="bFolder" type="checkbox" checked> Simpan ke folder (Chrome/Edge)</label>
-        <div id="bList"></div>
-      </div>
-      <div id="log">Siap.</div>
+    <div class="edfoot">
+      <span id="codeDot" class="dot"></span>
+      <span id="codeState">Siap</span>
+      <div style="flex:1"></div>
+      <button id="run" class="btn sm">Jalankan <span class="mono" style="color:var(--mut2)">Ctrl↵</span></button>
     </div>
   </section>
-</main>
+
+  <main id="center">
+    <div id="stage"><span id="alphaTag">Alpha · transparan</span></div>
+    <div class="transport">
+      <button id="play" aria-label="Pause">
+        <svg id="icoPause" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+        <svg id="icoPlay" class="hide" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="7 4 20 12 7 20 7 4"/></svg>
+      </button>
+      <span id="tcNow" class="mono">00:00</span>
+      <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Posisi waktu">
+      <span id="tcDur" class="mono" style="color:var(--mut2)">00:10</span>
+      <label class="chk"><input id="darkbg" type="checkbox"> Latar gelap</label>
+    </div>
+  </main>
+
+  <aside id="right">
+    <div class="sect">
+      <span class="cap">Output</span>
+      <div class="grid3" role="group" aria-label="Rasio">
+        <button class="seg on" data-ar="16:9"><b>16:9</b><span>Landscape</span></button>
+        <button class="seg" data-ar="9:16"><b>9:16</b><span>Reels</span></button>
+        <button class="seg" data-ar="1:1"><b>1:1</b><span>Square</span></button>
+      </div>
+      <div class="grid3">
+        <label class="lbl">Kualitas
+          <select id="quality" class="field"><option value="4k">4K</option><option value="hd" selected>Full HD</option></select></label>
+        <label class="lbl">FPS
+          <select id="fps" class="field"><option>24</option><option>25</option><option selected>30</option><option>50</option><option>60</option></select></label>
+        <label class="lbl">Durasi (dtk)
+          <input id="dur" class="field" type="number" value="10" min="1" max="120" step="0.5"></label>
+      </div>
+      <select id="res" class="hide" aria-hidden="true">
+        <option value="3840x2160">3840x2160</option><option value="1920x1080" selected>1920x1080</option>
+        <option value="2160x3840">2160x3840</option><option value="1080x1920">1080x1920</option>
+        <option value="2160x2160">2160x2160</option><option value="1080x1080">1080x1080</option>
+      </select>
+      <div class="grid3" style="align-items:end">
+        <label class="swatch"><input id="color" type="color" value="#00dcff"> Warna</label>
+        <label class="swatch"><input id="accent" type="color" value="#ff8a3d"> Aksen</label>
+        <label class="lbl">Seed <input id="seed" class="field" type="number" value="1"></label>
+      </div>
+    </div>
+
+    <div class="sect" style="gap:8px">
+      <span class="cap">Format</span>
+      <select id="fmt" class="hide" aria-hidden="true">
+        <option value="mp4">mp4</option><option value="webm">webm</option><option value="png">png</option>
+      </select>
+      <label class="fmt on" data-fmt="mp4"><input type="radio" name="fmtr" value="mp4" checked><span style="flex:1"><b>MP4 H.264</b><small>Latar warna · metadata tertanam</small></span></label>
+      <label class="fmt" data-fmt="png"><input type="radio" name="fmtr" value="png"><span style="flex:1"><b>PNG + alpha</b><small>Ke folder · jadikan ProRes 4444</small></span></label>
+      <label class="fmt" data-fmt="webm"><input type="radio" name="fmtr" value="webm"><span style="flex:1"><b>WebM + alpha</b><small>Jika browser mendukung</small></span></label>
+      <div id="mp4Opts" class="row" style="gap:16px;padding-top:4px;flex-wrap:wrap">
+        <label class="swatch"><input id="bg" type="color" value="#000000"> Latar MP4</label>
+        <label class="row" style="color:var(--mut2);font-size:12px;margin-left:auto">Bitrate <input id="mbps" class="field" type="number" value="40" min="5" max="200" style="width:70px"> Mbps</label>
+      </div>
+    </div>
+
+    <div class="sect" style="gap:10px">
+      <div class="row"><span class="cap" style="flex:1">Metadata Adobe Stock</span><span id="mCount" style="font-size:11px;color:var(--mut2)"></span></div>
+      <label class="lbl">Judul <textarea id="mTitle" class="field" rows="2" maxlength="200"></textarea></label>
+      <label class="lbl">Keyword <textarea id="mKw" class="field" rows="4"></textarea></label>
+      <label class="lbl">Kategori <select id="mCat" class="field"></select></label>
+      <label class="chk"><input id="mAuto" type="checkbox" checked> Tambah tag teknis otomatis (4K, loop, alpha)</label>
+      <div class="row">
+        <button id="mCsv" class="btn sm">Unduh CSV (<span id="mN">0</span>)</button>
+        <button id="mClear" class="btn sm">Kosongkan</button>
+      </div>
+    </div>
+
+    <div class="sect" style="gap:10px;border-bottom:0">
+      <div class="row"><span class="cap" style="flex:1">Antrean batch</span>
+        <label class="btn sm" style="cursor:pointer"><input id="bFiles" type="file" multiple accept=".txt,.js,.zip" hidden>+ .txt / .zip</label></div>
+      <div id="bList"></div>
+      <label class="chk"><input id="bFolder" type="checkbox" checked> Simpan langsung ke folder (Chrome/Edge)</label>
+      <div class="row">
+        <button id="bRun" class="btn light" style="flex:1;justify-content:center;height:40px">Render semua + CSV</button>
+        <button id="bClear" class="btn" style="height:40px">Kosongkan</button>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<footer>
+  <span id="log">Siap.</span>
+  <progress id="prog" max="1" value="0"></progress>
+</footer>
 
 <script type="module">
 import * as THREE from 'three';
@@ -121,7 +229,13 @@ import { embedMp4Metadata, buildXMP } from './lib/mp4meta.js';
 import { unzipSync, strFromU8 } from './lib/fflate.js';
 
 const $ = id => document.getElementById(id);
-const log = (m, cls = '') => { $('log').textContent = m; $('log').className = cls; };
+const log = (m, cls = '') => {
+  $('log').textContent = m; $('log').className = cls; $('log').title = m;
+  const pill = $('hdrPill');
+  if (cls === 'err') { pill.className = 'pill err'; pill.textContent = '● Error'; }
+  else if (/^(Render frame|Menyelesaikan|Mengambil)/.test(m)) { pill.className = 'pill run'; pill.textContent = '● Rendering'; }
+  else { pill.className = 'pill'; pill.textContent = '● Siap'; }
+};
 
 // ---------- Preset ----------
 for (const k of Object.keys(PRESETS)) $('preset').add(new Option(k, k));
@@ -278,8 +392,10 @@ $('code').addEventListener('keydown', e => {
 });
 ['res', 'seed', 'color', 'accent'].forEach(id => $(id).onchange = build);
 $('play').onclick = () => {
-  if (playing) { pausedT = currentT(); playing = false; $('play').textContent = '▶ Play'; }
-  else { t0 = performance.now() - pausedT * settings().dur * 1000; playing = true; $('play').textContent = '⏸ Pause'; }
+  if (playing) { pausedT = currentT(); playing = false; }
+  else { t0 = performance.now() - pausedT * settings().dur * 1000; playing = true; }
+  $('icoPause').classList.toggle('hide', !playing); $('icoPlay').classList.toggle('hide', playing);
+  $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play');
 };
 $('scrub').oninput = () => { if (playing) $('play').click(); pausedT = $('scrub').value / 1000; };
 $('darkbg').onchange = () => $('stage').classList.toggle('dark', $('darkbg').checked);
@@ -391,9 +507,11 @@ async function exportVideo(fmt, N, s) {
 let queue = [];
 const esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 function drawQueue() {
-  $('bList').innerHTML = queue.map((q, i) => `<div><span class="st ${q.cls || ''}">${q.status}</span>` +
-    `<span>${i + 1}. ${esc(q.name)}</span><span class="ttl">${esc(q.title || '')}</span></div>`).join('') ||
-    '<div style="color:var(--mut)">Antrean kosong. Tambahkan file .txt (boleh banyak) atau satu/lebih .zip berisi .txt.</div>';
+  $('bList').innerHTML = queue.map((q, i) => `<div class="it ${q.cls || 'wait'}"><span class="dot"></span>` +
+    `<span class="nm">${i + 1}. ${esc(q.name.replace(/\.(txt|js)$/i, ''))}<span class="ttl">${esc(q.title || '')}</span></span>` +
+    `<span class="st">${esc(q.status)}</span></div>`).join('') ||
+    '<div class="empty">Belum ada file. Tambahkan .txt (boleh banyak sekaligus) atau .zip berisi .txt.</div>';
+  $('bRun').textContent = `Render semua (${queue.filter(q => q.status !== 'selesai').length}) + CSV`;
 }
 function peekTitle(code) { const m = code.match(/^\s*\/\/\s*(?:Judul|Title)\s*:\s*(.+)$/mi); return m ? m[1].trim() : ''; }
 $('bFiles').onchange = async e => {
@@ -464,6 +582,51 @@ async function runBatch() {
 }
 $('bRun').onclick = runBatch;
 drawQueue();
+
+// ---------- UI glue ----------
+const RES = { '16:9': { '4k': '3840x2160', hd: '1920x1080' }, '9:16': { '4k': '2160x3840', hd: '1080x1920' }, '1:1': { '4k': '2160x2160', hd: '1080x1080' } };
+let aspect = '16:9';
+function syncRes() {
+  const v = RES[aspect][$('quality').value];
+  if ($('res').value !== v) { $('res').value = v; build(); }
+}
+document.querySelectorAll('.seg').forEach(b => b.onclick = () => {
+  if (exporting) return;
+  aspect = b.dataset.ar; document.querySelectorAll('.seg').forEach(x => x.classList.toggle('on', x === b)); syncRes(); });
+$('quality').onchange = () => { if (!exporting) syncRes(); };
+document.querySelectorAll('input[name=fmtr]').forEach(r => r.onchange = () => {
+  $('fmt').value = r.value;
+  document.querySelectorAll('.fmt').forEach(l => l.classList.toggle('on', l.dataset.fmt === r.value));
+  $('mp4Opts').style.display = r.value === 'mp4' ? '' : 'none';
+  $('alphaTag').textContent = r.value === 'mp4' ? 'Preview · latar MP4 diterapkan saat render' : 'Alpha · transparan';
+});
+const fmtTime = sec => { const m = Math.floor(sec / 60), x = Math.floor(sec % 60); return String(m).padStart(2, '0') + ':' + String(x).padStart(2, '0'); };
+function refreshInfo() {
+  const s = settings(), N = Math.round(s.fps * s.dur);
+  $('hdrSpec').textContent = `${s.w} × ${s.h} · ${s.fps} fps · ${s.dur} dtk · ${N} frame`;
+  $('tcDur').textContent = fmtTime(s.dur);
+  $('hdrName').textContent = ($('mTitle').value || $('preset').value || 'Tanpa judul').split(',')[0].slice(0, 60);
+}
+['fps', 'dur', 'mTitle'].forEach(id => $(id).addEventListener('input', refreshInfo));
+$('fps').addEventListener('change', refreshInfo);
+function gutter() {
+  const n = $('code').value.split('\n').length;
+  $('gutter').textContent = Array.from({ length: n }, (_, i) => i + 1).join('\n');
+  $('gutter').scrollTop = $('code').scrollTop;
+}
+$('code').addEventListener('input', gutter);
+$('code').addEventListener('scroll', () => { $('gutter').scrollTop = $('code').scrollTop; });
+// status kode di bawah editor + timecode
+new MutationObserver(() => {
+  const err = $('log').className === 'err';
+  if (/^OK -|^Error/.test($('log').textContent) || err) {
+    $('codeDot').style.background = err ? 'var(--err)' : 'var(--ok)';
+    $('codeState').textContent = err ? 'Kode error, lihat pesan di bawah' : 'Kode OK';
+  }
+  refreshInfo(); gutter();
+}).observe($('log'), { childList: true });
+(function tc() { if (renderFn) $('tcNow').textContent = fmtTime(($('scrub').value / 1000) * settings().dur); requestAnimationFrame(tc); })();
+refreshInfo(); gutter();
 
 window.__c2v = { build, exportVideo: (fmt) => exportVideo(fmt, Math.round(settings().fps * settings().dur), settings()) };
 await build();
