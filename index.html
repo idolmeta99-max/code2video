@@ -86,6 +86,16 @@
   #prog{width:220px;height:4px;-webkit-appearance:none;appearance:none;border:0;border-radius:2px;background:var(--line);overflow:hidden}
   #prog::-webkit-progress-bar{background:var(--line)} #prog::-webkit-progress-value{background:var(--ac)} #prog::-moz-progress-bar{background:var(--ac)}
   .hide{display:none!important}
+  /* Scrollbar tipis bertema gelap */
+  *{scrollbar-width:thin;scrollbar-color:#2a313b transparent}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:#262c35;border-radius:999px;border:3px solid transparent;background-clip:content-box}
+  ::-webkit-scrollbar-thumb:hover{background:#3a4350;background-clip:content-box}
+  ::-webkit-scrollbar-thumb:active{background:var(--ac);background-clip:content-box}
+  ::-webkit-scrollbar-corner{background:transparent}
+  #right,#bList,#code{scroll-behavior:smooth;overscroll-behavior:contain}
+  #gutter{scrollbar-width:none} #gutter::-webkit-scrollbar{display:none}
   @media (min-width:1100px){
     body{height:100vh;overflow:hidden}
     .work{flex-wrap:nowrap;min-height:0;overflow:hidden}
