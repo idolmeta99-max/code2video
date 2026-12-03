@@ -99,6 +99,7 @@
 
 <script type="module">
 import * as THREE from 'three';
+import * as ADDONS from './lib/three-addons.js';
 import * as MP4 from './lib/mp4-muxer.mjs';
 import * as WEBM from './lib/webm-muxer.mjs';
 import { PRESETS, META } from './presets.js';
@@ -170,7 +171,15 @@ function localStorageGet(k) { try { return localStorage.getItem(k); } catch { re
 function localStorageSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
 
 // ---------- State ----------
-let renderer, scene, camera, renderFn, W, H;
+let renderer, scene, camera, renderFn, W, H, composer = null;
+const fontCache = {};
+async function loadFont(name = 'sans') {
+  const url = name.includes('/') ? name : `./lib/fonts/${name}_bold.typeface.json`;
+  if (!fontCache[url]) fontCache[url] = fetch(url).then(r => { if (!r.ok) throw new Error('Font tidak ditemukan: ' + url); return r.json(); })
+    .then(j => new ADDONS.FontLoader().parse(j));
+  return fontCache[url];
+}
+function drawFrame(t) { renderFn(t); if (composer) composer.render(); else renderer.render(scene, camera); }
 let playing = true, t0 = performance.now(), pausedT = 0, exporting = false, cancelFlag = false;
 
 const settings = () => {
@@ -183,6 +192,7 @@ async function build() {
   const s = settings();
   W = s.w; H = s.h;
   localStorageSet('c2v_code', $('code').value);
+  if (composer) { composer.dispose?.(); composer = null; }
   if (renderer) { renderer.dispose(); renderer.domElement.remove(); }
   renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: true });
   renderer.setPixelRatio(1);
@@ -194,10 +204,13 @@ async function build() {
   camera.position.set(0, 0, 8);
   try {
     const AsyncFn = Object.getPrototypeOf(async function () {}).constructor;
-    const fn = new AsyncFn('THREE', 'renderer', 'scene', 'camera', 'W', 'H', 'params', $('code').value);
-    renderFn = await fn(THREE, renderer, scene, camera, W, H, s.params);
-    if (typeof renderFn !== 'function') throw new Error('Kode harus return sebuah fungsi (t) => {...}');
-    renderFn(0); renderer.render(scene, camera);
+    const fn = new AsyncFn('THREE', 'renderer', 'scene', 'camera', 'W', 'H', 'params', 'ADDONS', 'loadFont', $('code').value);
+    const ret = await fn(THREE, renderer, scene, camera, W, H, s.params, ADDONS, loadFont);
+    if (typeof ret === 'function') renderFn = ret;
+    else if (ret && typeof ret.update === 'function') { renderFn = ret.update; composer = ret.composer || null; }
+    else throw new Error('Kode harus return (t) => {...} atau { update: (t) => {...}, composer }');
+    if (composer) composer.setSize(W, H);
+    drawFrame(0);
     log(`OK - ${W}×${H}, ${s.fps} fps, ${s.dur} dtk (${Math.round(s.fps * s.dur)} frame)`, 'ok');
   } catch (e) { renderFn = null; log('Error: ' + e.message, 'err'); console.error(e); }
 }
@@ -209,7 +222,7 @@ function currentT() {
 function loop() {
   if (!exporting && renderFn) {
     const t = currentT();
-    try { renderFn(t); renderer.render(scene, camera); }
+    try { drawFrame(t); }
     catch (e) { renderFn = null; log('Error saat render: ' + e.message, 'err'); }
     if (playing) $('scrub').value = Math.round(t * 1000);
   }
@@ -261,7 +274,7 @@ function progress(i, N) {
 async function exportPNG(dir, N) {
   const pad = String(N).length;
   for (let i = 0; i < N && !cancelFlag; i++) {
-    renderFn(i / N); renderer.render(scene, camera);
+    drawFrame(i / N);
     const blob = await new Promise(r => renderer.domElement.toBlob(r, 'image/png'));
     const fh = await dir.getFileHandle(`frame_${String(i).padStart(Math.max(5, pad), '0')}.png`, { create: true });
     const w = await fh.createWritable(); await w.write(blob); await w.close();
@@ -309,7 +322,7 @@ async function exportVideo(fmt, N, s) {
   const frameDur = 1e6 / s.fps;
   for (let i = 0; i < N && !cancelFlag; i++) {
     if (encErr) throw encErr;
-    renderFn(i / N); renderer.render(scene, camera);
+    drawFrame(i / N);
     const vf = new VideoFrame(renderer.domElement, { timestamp: Math.round(i * frameDur), duration: Math.round(frameDur),
       alpha: alpha ? 'keep' : 'discard' });
     enc.encode(vf, { keyFrame: i % (s.fps * 2) === 0 });

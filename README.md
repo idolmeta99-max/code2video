@@ -37,3 +37,13 @@ di Adobe Stock Contributor (Upload CSV). Nama file di CSV harus sama persis deng
 Untuk PNG sequence, CSV memakai nama .mov: beri nama hasil ProRes Anda sama dengan nama itu.
 Matikan "Tag teknis otomatis" kalau animasi Anda tidak loop.
 Metadata per preset diatur di `META` dalam presets.js.
+
+## Addons (bloom, teks 3D, GLB, SVG, garis tebal)
+Di dalam kode tersedia `ADDONS` dan `loadFont`:
+  const { EffectComposer, RenderPass, UnrealBloomPass, OutputPass, ShaderPass, AfterimagePass, BokehPass,
+          FXAAShader, RGBShiftShader, GLTFLoader, SVGLoader, FontLoader, Font, TextGeometry,
+          RoomEnvironment, Line2, LineMaterial, LineGeometry, SimplexNoise, ImprovedNoise,
+          BufferGeometryUtils } = ADDONS;
+  const font = await loadFont('sans');   // atau 'mono' (DejaVu Bold, bebas dipakai komersial)
+Pakai post-processing (bloom dll): return { composer, update: (t) => {...} }
+Model/gambar sendiri: taruh di folder assets/ di repo, lalu muat dengan 'assets/nama.glb'.

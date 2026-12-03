@@ -111,6 +111,97 @@ return (t) => {
   root.rotation.y = Math.sin(T) * 0.25;
 };`,
 
+'Teks 3D + Bloom': `// Teks 3D metalik dengan glow (bloom). Ganti TEKS sesuai kebutuhan.
+const TEKS = 'BREAKING NEWS';
+const COLOR = new THREE.Color(params.color);
+const { EffectComposer, RenderPass, UnrealBloomPass, OutputPass, TextGeometry, RoomEnvironment } = ADDONS;
+
+const font = await loadFont('sans');            // 'sans' atau 'mono'
+const geo = new TextGeometry(TEKS, { font, size: 0.6, depth: 0.18, curveSegments: 8,
+  bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.025, bevelSegments: 4 });
+geo.center();
+
+// Lingkungan pantulan untuk material metal
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+const text = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xdfe8f0, metalness: 1, roughness: 0.25 }));
+scene.add(text);
+
+// Garis cahaya yang menyapu di belakang teks (inilah yang ber-bloom)
+const bar = new THREE.Mesh(new THREE.PlaneGeometry(14, 0.06), new THREE.MeshBasicMaterial({ color: COLOR }));
+bar.position.z = -0.4; scene.add(bar);
+const bar2 = bar.clone(); bar2.position.y = -0.75; scene.add(bar2);
+
+camera.fov = 30; camera.updateProjectionMatrix();
+camera.position.set(0, 0, 12);
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(W, H), 0.8, 0.4, 0.85)); // kekuatan, radius, threshold
+composer.addPass(new OutputPass());
+
+return {
+  composer,
+  update: (t) => {
+    const T = t * Math.PI * 2;
+    text.rotation.y = Math.sin(T) * 0.35;
+    text.rotation.x = Math.sin(T * 2) * 0.05;
+    bar.position.y = 0.75; bar.scale.x = 0.5 + 0.5 * Math.sin(T * 2) ** 2;
+    bar2.scale.x = 0.5 + 0.5 * Math.cos(T * 2) ** 2;
+  }
+};`,
+
+'HUD garis tebal + Bloom': `// Lingkaran HUD dengan garis tebal (Line2) dan glow. Loop mulus.
+const { EffectComposer, RenderPass, UnrealBloomPass, OutputPass, Line2, LineMaterial, LineGeometry } = ADDONS;
+const COLOR = new THREE.Color(params.color), ACCENT = new THREE.Color(params.accent);
+let s = params.seed || 1; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+camera.position.set(0, 0, 10);
+
+const arcs = [];
+for (let i = 0; i < 9; i++) {
+  const r = 1.2 + i * 0.38, len = Math.PI * (0.3 + rnd() * 1.5), pts = [];
+  for (let k = 0; k <= 80; k++) { const a = k / 80 * len; pts.push(Math.cos(a) * r, Math.sin(a) * r, 0); }
+  const g = new LineGeometry(); g.setPositions(pts);
+  const m = new LineMaterial({ color: i % 4 === 2 ? ACCENT : COLOR, linewidth: 2 + rnd() * 8, worldUnits: false });
+  m.resolution.set(W, H);
+  const line = new Line2(g, m); scene.add(line);
+  arcs.push({ line, speed: [-2, -1, 1, 2][Math.floor(rnd() * 4)], off: rnd() * Math.PI * 2 });
+}
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(W, H), 0.9, 0.4, 0));
+composer.addPass(new OutputPass());
+
+return { composer, update: (t) => {
+  for (const a of arcs) a.line.rotation.z = a.off + t * Math.PI * 2 * a.speed / 2;
+}};`,
+
+'Model GLB (contoh)': `// Memuat model .glb lalu memutarnya 360 derajat.
+// Taruh file model di repo, misalnya assets/model.glb, lalu ubah URL di bawah.
+// Gunakan hanya model buatan sendiri atau berlisensi komersial (bukan merek/produk asli).
+const URL_MODEL = 'assets/model.glb';
+const { GLTFLoader, RoomEnvironment } = ADDONS;
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.add(new THREE.DirectionalLight(0xffffff, 2).translateX(3).translateY(4).translateZ(5));
+
+let model;
+try {
+  model = (await new GLTFLoader().loadAsync(URL_MODEL)).scene;
+} catch (e) {
+  // fallback kalau file belum ada: torus knot
+  model = new THREE.Mesh(new THREE.TorusKnotGeometry(1, 0.35, 256, 48),
+    new THREE.MeshStandardMaterial({ color: params.color, metalness: 0.9, roughness: 0.2 }));
+}
+// skala otomatis agar pas di layar
+const box = new THREE.Box3().setFromObject(model), size = box.getSize(new THREE.Vector3()).length();
+model.position.sub(box.getCenter(new THREE.Vector3()));
+const pivot = new THREE.Group(); pivot.add(model); pivot.scale.setScalar(4 / size); scene.add(pivot);
+camera.position.set(0, 1, 7); camera.lookAt(0, 0, 0);
+
+return (t) => { pivot.rotation.y = t * Math.PI * 2; };`,
+
 'Template kosong': `// Tulis scene Anda di sini. Variabel tersedia:
 // THREE, renderer, scene, camera, W, H, params {seed, color, accent}
 // WAJIB: return fungsi (t) => {...} dengan t = 0..1 sepanjang video.
@@ -141,6 +232,21 @@ export const META = {
     title: 'Futuristic 3D HUD rings rotating around a glowing wireframe core, sci-fi interface element',
     category: 19,
     keywords: 'hud, interface, futuristic, sci-fi, rings, circle, rotating, technology, digital, hologram, holographic, 3d, wireframe, core, element, overlay, ui, display, screen, cyber, tech, data, scanner, radar, target, control, game, virtual, abstract, motion graphics, animation, glowing, neon, energy, reactor, power, science, engineering, innovation, artificial intelligence, ai, system, cyberspace, dashboard, design, graphic, render, circular, spinning, perspective'
+  },
+  'Teks 3D + Bloom': {
+    title: 'Glowing 3D metallic text title animation with light streaks',
+    category: 8,
+    keywords: 'text, title, 3d, metallic, chrome, glow, light, streak, intro, opener, headline, news, breaking news, broadcast, typography, lettering, logo, reveal, cinematic, shiny, reflection, motion graphics, animation, render, element, overlay, banner, announcement, television, tv, media, bloom, neon, futuristic, modern, design, graphic, background, presentation, promo'
+  },
+  'HUD garis tebal + Bloom': {
+    title: 'Glowing neon HUD circular arcs rotating, futuristic interface element',
+    category: 19,
+    keywords: 'hud, interface, circle, arc, neon, glow, futuristic, sci-fi, ui, element, overlay, technology, digital, rotating, rings, hologram, holographic, cyber, radar, scanner, target, display, screen, tech, data, motion graphics, animation, abstract, design, graphic, bloom, light, energy, game, virtual, control, dashboard, circular, spinning'
+  },
+  'Model GLB (contoh)': {
+    title: '3D object rotating 360 degrees',
+    category: 8,
+    keywords: '3d, object, rotating, 360, turntable, render, animation, product, model, isolated, design, element'
   },
   'Template kosong': {
     title: 'Abstract 3D animated object',
